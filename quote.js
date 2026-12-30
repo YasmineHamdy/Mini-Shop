@@ -1,5 +1,12 @@
 const products = require('./products');
-function quote(items) {
+function discountFor(subtotalCents) {
+  if (subtotalCents < 2500) return 0;
+  return Math.floor((subtotalCents + 5) / 10);
+}
+
+function quote(request) {
+  const legacyRequest = Array.isArray(request);
+  const items = legacyRequest ? request : request?.items;
   if (!Array.isArray(items)) throw new RangeError('Send an array of cart items');
   let totalCents = 0;
   const seen = new Set();
@@ -13,6 +20,15 @@ function quote(items) {
     if (row.quantity > product.stock) throw new RangeError('Not enough stock');
     totalCents += product.priceCents * row.quantity;
   }
-  return { totalCents };
+  if (legacyRequest) return { totalCents };
+
+  const code = request.code === undefined ? '' : request.code.trim().toUpperCase();
+  const discountCents = code === 'SAVE10' ? discountFor(totalCents) : 0;
+  return {
+    subtotalCents: totalCents,
+    discountCents,
+    totalCents: totalCents - discountCents,
+    code
+  };
 }
-module.exports = { quote };
+module.exports = { quote, discountFor };

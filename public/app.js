@@ -3,6 +3,7 @@ const money = cents => '$' + (cents / 100).toFixed(2);
 let products = [];
 let cart = [];
 let busy = false;
+let code = '';
 const key = 'minishop-day1';
 function el(tag, text) {
   const element = document.createElement(tag);
@@ -57,26 +58,38 @@ function change(id, delta) {
   else next.push({ id, quantity: delta });
   return update(next.filter(item => item.quantity > 0));
 }
-async function update(next) {
+async function update(next, requestedCode = code) {
   if (busy) return;
   busy = true;
+  const codeForQuote = next.length ? requestedCode : '';
+  find('code').disabled = true;
+  find('apply-code').disabled = true;
   showCart();
   showProducts();
   find('notice').textContent = '';
   try {
     const response = await fetch('/api/quote', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next)
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: next, code: codeForQuote })
     });
     const answer = await response.json();
     if (!response.ok) throw new Error(answer.error);
     cart = next.map(({ id, quantity }) => ({ id, quantity }));
+    code = answer.code;
+    find('code').value = code;
+    find('subtotal').textContent = money(answer.subtotalCents);
+    find('savings').textContent = money(answer.discountCents);
     find('total').textContent = money(answer.totalCents);
     try { localStorage.setItem(key, JSON.stringify(cart)); }
     catch { find('notice').textContent = 'Cart changes will last until you reload.'; }
   } catch (error) {
     find('notice').textContent = error.message;
+    find('code').value = code;
   } finally {
     busy = false;
+    find('code').disabled = false;
+    find('apply-code').disabled = false;
     showProducts();
     showCart();
   }
@@ -88,4 +101,5 @@ async function start() {
   await update(saved);
 }
 for (const id of ['query', 'category', 'sort']) find(id).addEventListener('input', showProducts);
+find('apply-code').addEventListener('click', () => update(cart, find('code').value));
 start().catch(() => { find('notice').textContent = 'Cannot load products. Check the server.'; });
