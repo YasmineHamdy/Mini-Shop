@@ -5,6 +5,7 @@ let cart = [];
 let busy = false;
 let code = '';
 const key = 'minishop-day1';
+const codeKey = 'minishop-code';
 function el(tag, text) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -64,6 +65,7 @@ async function update(next, requestedCode = code) {
   const codeForQuote = next.length ? requestedCode : '';
   find('code').disabled = true;
   find('apply-code').disabled = true;
+  find('remove-code').disabled = true;
   showCart();
   showProducts();
   find('notice').textContent = '';
@@ -81,8 +83,18 @@ async function update(next, requestedCode = code) {
     find('subtotal').textContent = money(answer.subtotalCents);
     find('savings').textContent = money(answer.discountCents);
     find('total').textContent = money(answer.totalCents);
-    try { localStorage.setItem(key, JSON.stringify(cart)); }
-    catch { find('notice').textContent = 'Cart changes will last until you reload.'; }
+    try {
+      localStorage.setItem(key, JSON.stringify(cart));
+      localStorage.setItem(codeKey, code);
+    } catch {
+      find('notice').textContent = 'Cart changes will last until you reload.';
+    }
+    if (code === 'SAVE10' && answer.discountCents === 0 && answer.subtotalCents > 0) {
+      const minimumNotice = 'SAVE10 requires a subtotal of at least $25.00.';
+      find('notice').textContent = find('notice').textContent
+        ? find('notice').textContent + ' ' + minimumNotice
+        : minimumNotice;
+    }
   } catch (error) {
     find('notice').textContent = error.message;
     find('code').value = code;
@@ -90,6 +102,7 @@ async function update(next, requestedCode = code) {
     busy = false;
     find('code').disabled = false;
     find('apply-code').disabled = false;
+    find('remove-code').disabled = false;
     showProducts();
     showCart();
   }
@@ -97,9 +110,16 @@ async function update(next, requestedCode = code) {
 async function start() {
   products = await (await fetch('/api/products')).json();
   let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch { saved = []; }
-  await update(saved);
+  let savedCode = '';
+  try {
+    saved = JSON.parse(localStorage.getItem(key) || '[]');
+    savedCode = localStorage.getItem(codeKey) || '';
+  } catch {
+    saved = [];
+  }
+  await update(saved, savedCode);
 }
 for (const id of ['query', 'category', 'sort']) find(id).addEventListener('input', showProducts);
 find('apply-code').addEventListener('click', () => update(cart, find('code').value));
+find('remove-code').addEventListener('click', () => update(cart, ''));
 start().catch(() => { find('notice').textContent = 'Cannot load products. Check the server.'; });
