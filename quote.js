@@ -22,7 +22,13 @@ function quote(request) {
   }
   if (legacyRequest) return { totalCents };
 
-  const code = request.code === undefined ? '' : request.code.trim().toUpperCase();
+  if (request.code !== undefined && typeof request.code !== 'string')
+    throw new RangeError('Coupon code must be text');
+  let code = request.code === undefined ? '' : request.code.trim().toUpperCase();
+  if (/\s/.test(code)) throw new RangeError('Use one coupon code');
+  if (code === 'OLD10') throw new RangeError('Coupon code has expired');
+  if (code && code !== 'SAVE10') throw new RangeError('Unknown coupon code');
+  if (items.length === 0) code = '';
   const discountCents = code === 'SAVE10' ? discountFor(totalCents) : 0;
   return {
     subtotalCents: totalCents,
