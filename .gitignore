@@ -1,0 +1,12 @@
+.env
+.env.*
+node_modules/
+*.log
+.DS_Store
+
+test-results/
+playwright-report/
+.mcp.json
+.vscode/mcp.json
+
+.playwright-mcp/
